@@ -400,6 +400,15 @@ AluInstr::can_propagate_dest() const
    if (!m_dest->has_flag(Register::ssa))
       return false;
 
+   /* Do not propagate a store value/coord temp (chan 0 pinned dest) back
+    * into its producer. Merging would force the producer's result onto
+    * chan 0, concentrating many long-lived values on the chan-0
+    * interference row and exhausting the register colors. Keeping the MOV
+    * leaves the producer result on a distributed chan and the chan-0 temp
+    * short-lived (right before the store). */
+   if (m_dest->pin() == pin_chgr)
+      return false;
+
    if (src_reg->pin() == pin_chan)
       return m_dest->pin() == pin_none || m_dest->pin() == pin_free ||
              ((m_dest->pin() == pin_chan || m_dest->pin() == pin_group) &&

@@ -25,6 +25,7 @@
 
 #include "terakan_barrier.h"
 #include "terakan_buffer.h"
+#include "terakan_command_buffer.h"
 #include "terakan_device.h"
 #include "terakan_entrypoints.h"
 
@@ -55,6 +56,20 @@ terakan_cp_dma_sync_cp_me(struct terakan_gfx_command_writer * const command_writ
 static void
 terakan_cp_dma_prepare(struct terakan_gfx_command_writer * const command_writer)
 {
+   /* CP DMA executes on a different engine than ME, so a buffer copy can overtake
+    * compute dispatches issued earlier in the same command buffer. Applications
+    * that reuse a buffer block an earlier dispatch still reads or writes without
+    * an intervening barrier (ncnn's per-extract MemoryData clone landing on a
+    * freed workspace block, for example) rely on the same-queue serialization
+    * every other driver provides. Flush outstanding compute before the copy so
+    * the copy cannot race the dispatches, mirroring the flush terakan_gfx_
+    * command_writer_before_app_dispatch performs between dispatches. */
+   if (command_writer->hw_config_shared.is_compute_active_)
+   {
+      terakan_barrier_emit_actions_unconditionally(
+         command_writer, TERAKAN_BARRIER_ACTION_PARTIAL_FLUSH_CS);
+   }
+
    terakan_barrier_emit_pending_actions(command_writer, TERAKAN_BARRIER_ACTIONS_ALL);
 }
 
