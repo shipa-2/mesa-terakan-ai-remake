@@ -203,6 +203,16 @@ terakan_bo_drm_radeon_allocate_device_memory(
    gem_create_arguments.alignment = alignment;
 
    __u32 initial_domains = 0;
+#if defined(__FreeBSD__)
+   /* FreeBSD's radeon KMS/TTM cannot CPU-fault mappings of buffer objects placed in VRAM:
+    * touching a VRAM mapping hangs in lkpi_vmf_insert_pfn_prot_locked. Terakan maps every
+    * host-visible buffer on the CPU, so keep host-visible buffers in GTT (system memory), which
+    * faults correctly, even when they request DEVICE_LOCAL as well.
+    */
+   if (flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) {
+      initial_domains |= RADEON_GEM_DOMAIN_GTT;
+   } else
+#endif
    if (flags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) {
       initial_domains |= RADEON_GEM_DOMAIN_VRAM;
       /* If VRAM is just stolen system memory, allow both VRAM and GTT, whichever has free space.
