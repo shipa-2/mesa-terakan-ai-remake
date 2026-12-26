@@ -228,6 +228,13 @@ void PeepholeVisitor::try_fuse_with_prev(AluInstr *alu)
          return;
       auto p = *reg->parents().begin();
       auto dest = alu->dest();
+      /* See can_propagate_dest(): fusing a store value/coord MOV (chan 0
+       * pinned dest) into its producer would force the producer's result
+       * onto chan 0, concentrating long-lived values on the chan-0
+       * interference row. Keep the MOV so the producer stays on a
+       * distributed chan. */
+      if (dest->pin() == pin_chgr)
+         return;
       if (!dest->has_flag(Register::ssa) &&
           alu->block_id() != p->block_id())
          return;
